@@ -4,7 +4,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Properties;
 
 public class DB {
@@ -35,14 +37,48 @@ public class DB {
 		}
 	}
 	
+	public static void closeStatement(Statement st) {
+		if (st != null) {
+			try {
+				st.close();
+			} catch (SQLException e) {
+				throw new DbException(e.getMessage());
+			}
+		}
+	}
+	
+	public static void closeResultSet(ResultSet rs) {
+		if (rs != null) {
+			try {
+				rs.close();
+			} catch (SQLException e) {
+				throw new DbException(e.getMessage());
+			}
+		}
+	}
+	
 	private static Properties loadProperties() {
-		try (FileInputStream fs = new FileInputStream("db.properties")) {
+		try {
 			Properties props = new Properties();
-			props.load(fs);
-			return props;
+			// Tenta carregar do classpath primeiro (funciona no IntelliJ quando está em src)
+			java.io.InputStream inputStream = DB.class.getClassLoader().getResourceAsStream("db.properties");
+			if (inputStream != null) {
+				props.load(inputStream);
+				inputStream.close();
+				return props;
+			}
+			// Se não encontrar no classpath, tenta do diretório raiz do projeto
+			java.io.File file = new java.io.File("db.properties");
+			if (file.exists()) {
+				try (FileInputStream fs = new FileInputStream(file)) {
+					props.load(fs);
+					return props;
+				}
+			}
+			throw new DbException("Arquivo db.properties não encontrado. Procurei no classpath e no diretório raiz do projeto.");
 		}
 		catch (IOException e) {
-			throw new DbException(e.getMessage());
+			throw new DbException("Erro ao carregar arquivo db.properties: " + e.getMessage());
 		}
 	}
 }
